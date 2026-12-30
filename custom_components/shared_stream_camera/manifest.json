@@ -1,0 +1,13 @@
+{
+  "domain": "shared_stream_camera",
+  "name": "Shared Stream Camera",
+  "codeowners": ["@gitgud187"],
+  "config_flow": true,
+  "dependencies": ["camera", "go2rtc", "stream"],
+  "documentation": "https://github.com/gitgud187/shared-stream-camera",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/gitgud187/shared-stream-camera/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

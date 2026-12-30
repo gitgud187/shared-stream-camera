@@ -1,0 +1,97 @@
+[project]
+name = "shared-stream-camera"
+version = "0.1.0"
+description = "Home Assistant integration that lets every viewer of a camera share one connection to the device."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14.2"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "homeassistant==2026.12.4",
+    "pytest-homeassistant==2026.12.4",
+    # What the camera, stream and go2rtc integrations install at runtime.
+    "PyTurboJPEG==1.8.3",
+    "av==19.0.2",
+    "numpy==2.3.2",
+    "go2rtc-client==0.4.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+]
+
+[tool.uv]
+package = false
+
+# --- ruff -------------------------------------------------------------------
+# Same approach as Home Assistant core and ludeeus/integration_blueprint: every rule on,
+# then a short, justified list of exceptions.
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = [".", "custom_components"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "ANN401",  # Any is sometimes the honest type at the Home Assistant boundary
+    "COM812",  # conflicts with the formatter
+    "CPY001",  # the MIT licence covers the repo; no per-file headers
+    "D203",    # incompatible with D211
+    "D212",    # incompatible with D213
+    "ISC001",  # conflicts with the formatter
+    "TD002",   # TODO author is not useful in a single-maintainer repo
+    "TD003",   # TODO link is not required
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101",    # assert is how pytest works
+    "PLR2004", # magic values are the point of a test
+    "SLF001",  # tests may look at private state
+    "D",       # test names are the documentation
+    "ARG001",  # fixtures requested for their side effect (patched integrations)
+]
+
+[tool.ruff.lint.flake8-pytest-style]
+fixture-parentheses = false
+
+[tool.ruff.lint.pyupgrade]
+keep-runtime-typing = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+# --- mypy -------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
+mypy_path = "."
+explicit_package_bases = true
+packages = ["custom_components.shared_stream_camera", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["pytest_homeassistant.*"]
+follow_untyped_imports = true
+
+# --- pytest -----------------------------------------------------------------
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx --strict-markers"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["custom_components/shared_stream_camera"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:"]

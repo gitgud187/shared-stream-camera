@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Share a camera's stream",
+        "description": "Creates a second camera that shows the same picture but opens only one connection to the device. Use the new camera on your dashboards in place of the original.",
+        "data": {
+          "source": "Camera"
+        },
+        "data_description": {
+          "source": "The camera whose device copes badly with several viewers."
+        }
+      }
+    },
+    "error": {
+      "already_shared": "This camera already shares its stream. Pick the original camera."
+    },
+    "abort": {
+      "already_configured": "This camera is already shared."
+    }
+  }
+}
