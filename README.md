@@ -41,6 +41,8 @@ use the same connection.
 - It needs the go2rtc that Home Assistant runs by itself. With your own go2rtc server (`go2rtc: url:`
   in `configuration.yaml`), HLS won't work.
 - HLS has no sound. WebRTC does, if the camera sends any.
+- If go2rtc itself crashes and restarts, the first viewer afterwards can briefly cause two connections.
+  Reopening the camera fixes it.
 - Other programs that connect to the device directly, such as Bambu Studio's live view, still count as
   another viewer.
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, override
 from unittest.mock import patch
 
@@ -12,7 +13,6 @@ from homeassistant.components.camera import (
     CameraWebRTCProvider,
     async_register_webrtc_provider,
 )
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
@@ -36,7 +36,9 @@ class FakeGo2rtc(CameraWebRTCProvider):
 
     def __init__(self) -> None:
         self.sources: list[str | None] = []
-        self.fails = False
+        self.error: Exception | None = None
+        self.active = 0
+        self.most_active = 0
 
     @property
     @override
@@ -63,9 +65,12 @@ class FakeGo2rtc(CameraWebRTCProvider):
     async def async_get_image(
         self, camera: Camera, width: int | None = None, height: int | None = None
     ) -> bytes | None:
-        if self.fails:
-            msg = "no answer"
-            raise HomeAssistantError(msg)
+        if self.error is not None:
+            raise self.error
+        self.active += 1
+        self.most_active = max(self.most_active, self.active)
+        await asyncio.sleep(0)
+        self.active -= 1
         self.sources.append(await camera.stream_source())
         return b"still"
 

@@ -11,16 +11,22 @@ go2rtc connects to the device, and HLS reads go2rtc's local copy:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import TYPE_CHECKING, override
 
 from homeassistant.components.camera import (
     Camera,
     CameraEntityFeature,
+    DynamicStreamSettings,
     async_get_stream_source,
+    get_dynamic_camera_stream_settings,
 )
 from homeassistant.components.go2rtc.util import get_camera_identifier
-from homeassistant.components.stream import CONF_USE_WALLCLOCK_AS_TIMESTAMPS
+from homeassistant.components.stream import (
+    CONF_RTSP_TRANSPORT,
+    CONF_USE_WALLCLOCK_AS_TIMESTAMPS,
+)
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -61,6 +67,9 @@ class SharedStreamCamera(Camera):
         self._attr_unique_id = entry.entry_id
         # go2rtc passes the device's timestamps on, and some devices make them jump by hours.
         self.stream_options[CONF_USE_WALLCLOCK_AS_TIMESTAMPS] = True
+        # go2rtc serves its copy over TCP only.
+        self.stream_options[CONF_RTSP_TRANSPORT] = "tcp"
+        self._register_lock = asyncio.Lock()
 
     @property
     @override
@@ -118,23 +127,33 @@ class SharedStreamCamera(Camera):
         Make go2rtc know the stream, and return whether it does.
 
         Asking for a still is the public call that does it. It is repeated for every HLS viewer,
-        because go2rtc forgets its streams when it restarts.
+        because go2rtc forgets its streams when it restarts. The lock keeps two calls from both
+        finding the stream missing and adding it twice.
         """
-        if self.webrtc_provider is None:
-            return False
-        try:
-            await self.webrtc_provider.async_get_image(self)
-        except HomeAssistantError as err:
-            _LOGGER.warning("go2rtc can't open the stream of %s: %s", self._source, err)
-            return False
-        return True
+        async with self._register_lock:
+            if self.webrtc_provider is None:
+                return False
+            try:
+                await self.webrtc_provider.async_get_image(self)
+            except (HomeAssistantError, TimeoutError) as err:
+                _LOGGER.warning("go2rtc can't open the stream of %s: %r", self._source, err)
+                return False
+            return True
 
     @override
     async def async_create_stream(self) -> Stream | None:
         """Create the HLS stream from go2rtc's copy instead of the device."""
+        if self.webrtc_provider is None:
+            # The source had no address when we last looked, for example because it was off.
+            await self.async_refresh_providers()
         if not await self._async_register_stream():
             return None
         stream = await super().async_create_stream()
         if stream is not None:
             stream.source = f"{GO2RTC_RTSP_URL}/{get_camera_identifier(self)}?video"
+            # go2rtc has already rotated its copy, so HLS must not do it again.
+            settings = await get_dynamic_camera_stream_settings(self.hass, self.entity_id)
+            stream.dynamic_stream_settings = DynamicStreamSettings(
+                preload_stream=settings.preload_stream
+            )
         return stream
